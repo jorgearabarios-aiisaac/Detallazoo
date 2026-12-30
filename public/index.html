@@ -106,7 +106,7 @@ body:not([data-v=cartas]) #cartas{display:none}#cartas{text-align:center}#cf{wid
 <section class="cita"><p id="cita">Un regalo es más que una página. Es un lugar al que vuelve cada vez que te extraña.</p></section><div class="marq" aria-hidden="true"><div>FELIZ CUMPLE ✦ GRACIAS ✦ FELICIDADES ✦ FELIZ CUMPLE ✦ GRACIAS ✦ FELICIDADES ✦</div></div><section class="nos"><span class="lanz">✨ Nuevo</span><h2>Cartas de felicitación</h2><p>Cumpleaños, Navidad, Año Nuevo, Día de las Madres y más: arma el sobre, la tarjeta y sus sorpresas.</p><button class="btn" id="hc">Hacer una carta</button></section>
 <section class="nos"><span class="lanz">🚀 ¡Estamos de lanzamiento!</span><h2>Quiénes somos</h2><p>Somos Detallazo. Hacemos regalos web para cumpleaños, amistades, fiestas o cualquier ocasión: eliges una plantilla, la haces tuya y la envías con un enlace.</p><p>Acabamos de abrir y queremos mejorar contigo.</p></section>
 <section class="nos" id="opina"><h2>Tu opinión</h2><p>¿Qué deberíamos mejorar? ¿Encontraste un error? Cuéntanos.</p>
-<form id="fc" name="comentarios" method="POST" data-netlify="true" netlify-honeypot="web"><p hidden><input name="web" tabindex="-1" autocomplete="off"></p><input type="hidden" name="dispositivo">
+<form id="formOpinion"><p hidden><input name="botcheck" tabindex="-1" autocomplete="off"></p><input type="hidden" name="dispositivo">
 <label>Tipo<select name="tipo"><option>Sugerencia</option><option>Error que arreglar</option><option>Algo que me gustó</option></select></label>
 <label>Tu comentario<textarea name="mensaje" rows="4" required maxlength="2000"></textarea></label>
 <label>Nombre o correo (opcional)<input name="contacto" maxlength="120"></label>
@@ -353,8 +353,13 @@ $('home').onclick=document.querySelector('.logo').onclick=()=>ir('inicio');
 vista();
 $('tc').onclick=$('n4').onclick=$('hc').onclick=()=>ir('cartas');
 $('va').onclick=()=>$('opina').scrollIntoView({behavior:'smooth'});
-$('fc').onsubmit=async e=>{e.preventDefault();const f=e.target,g=$('gracias');f.dispositivo.value=navigator.userAgent;const b=new URLSearchParams(new FormData(f));b.set('form-name','comentarios');g.textContent='Enviando…';
-try{const r=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()});if(!r.ok)throw r;f.reset();g.textContent='¡Gracias! Recibimos tu comentario.'}catch(x){g.textContent='No se pudo enviar. Los comentarios solo funcionan con la página publicada.'}};
+const formOpinion=$('formOpinion');
+formOpinion.onsubmit=async e=>{e.preventDefault();const f=formOpinion,g=$('gracias'),btn=f.querySelector('button[type="submit"],button:not([type])');if(btn)btn.disabled=true;g.textContent='Enviando…';
+const contacto=f.elements.contacto.value.trim(),mensaje=f.elements.mensaje.value.trim(),honeypot=f.elements.botcheck.value.trim();
+if(honeypot){if(btn)btn.disabled=false;return}
+if(!mensaje){g.textContent='Escribe un comentario antes de enviar.';if(btn)btn.disabled=false;return}
+f.elements.dispositivo.value=navigator.userAgent;
+try{const r=await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_key:'c4241e56-efd5-4c6b-a454-5f75ea98534c',subject:'Nueva sugerencia - Detallazoo',from_name:contacto||'Anónimo',message:`${mensaje}\n\nTipo: ${f.elements.tipo.value}\nContacto: ${contacto||'No proporcionado'}\nDispositivo: ${f.elements.dispositivo.value}`})});const data=await r.json().catch(()=>({}));if(!r.ok||data.success===false)throw new Error(data.message||'No se pudo enviar la sugerencia');f.reset();g.textContent='¡Gracias! Recibimos tu comentario.'}catch(x){g.textContent='Error al enviar. Intenta de nuevo en un momento.'}finally{if(btn)btn.disabled=false}};
 const marco=$('tel').parentNode,mide=()=>marco.style.setProperty('--z',Math.min(1,(innerHeight-150)/780,innerWidth*(innerWidth<700?.44:.38)/390));
 addEventListener('resize',mide);mide();
 if(location.hash.startsWith('#carta='))try{const d=JSON.parse(decodeURIComponent(location.hash.slice(7))),f=document.createElement('iframe');f.allow='autoplay';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:101';f.srcdoc=conEmo(SOBRE).replace('<script>',()=>'<script>window.GIFT='+js(d)+'<\/script><script>');document.body.append(f)}catch(e){}
