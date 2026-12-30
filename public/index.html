@@ -106,11 +106,60 @@ body:not([data-v=cartas]) #cartas{display:none}#cartas{text-align:center}#cf{wid
 <section class="cita"><p id="cita">Un regalo es más que una página. Es un lugar al que vuelve cada vez que te extraña.</p></section><div class="marq" aria-hidden="true"><div>FELIZ CUMPLE ✦ GRACIAS ✦ FELICIDADES ✦ FELIZ CUMPLE ✦ GRACIAS ✦ FELICIDADES ✦</div></div><section class="nos"><span class="lanz">✨ Nuevo</span><h2>Cartas de felicitación</h2><p>Cumpleaños, Navidad, Año Nuevo, Día de las Madres y más: arma el sobre, la tarjeta y sus sorpresas.</p><button class="btn" id="hc">Hacer una carta</button></section>
 <section class="nos"><span class="lanz">🚀 ¡Estamos de lanzamiento!</span><h2>Quiénes somos</h2><p>Somos Detallazo. Hacemos regalos web para cumpleaños, amistades, fiestas o cualquier ocasión: eliges una plantilla, la haces tuya y la envías con un enlace.</p><p>Acabamos de abrir y queremos mejorar contigo.</p></section>
 <section class="nos" id="opina"><h2>Tu opinión</h2><p>¿Qué deberíamos mejorar? ¿Encontraste un error? Cuéntanos.</p>
-<form id="fc" name="comentarios" method="POST" data-netlify="true" netlify-honeypot="web"><p hidden><input name="web" tabindex="-1" autocomplete="off"></p><input type="hidden" name="dispositivo">
-<label>Tipo<select name="tipo"><option>Sugerencia</option><option>Error que arreglar</option><option>Algo que me gustó</option></select></label>
-<label>Tu comentario<textarea name="mensaje" rows="4" required maxlength="2000"></textarea></label>
-<label>Nombre o correo (opcional)<input name="contacto" maxlength="120"></label>
-<button class="btn">Enviar comentario</button><small>Se envía también el tipo de dispositivo, para poder arreglar errores.</small><p id="gracias" role="status"></p></form></section><h2>Cómo se entrega</h2><ul class="steps"><li><i>✏️</i>Elige una plantilla y agrega textos, fotos o video.</li><li><i>🔗</i>Crea tu enlace: gratis por 3 meses, o para siempre por $1.</li><li><i>📥</i>También puedes descargar el archivo y guardarlo.</li></ul><section id="cartas"><h2>Cartas de felicitación</h2><iframe id="cf" title="Creador de cartas" allow="autoplay; clipboard-write"></iframe></section></main>
+<form id="fOp">
+<label>Tipo<select id="opTipo"><option>Sugerencia</option><option>Error que arreglar</option><option>Algo que me gustó</option></select></label>
+<label>Tu comentario<textarea id="opMsg" rows="4" required maxlength="2000"></textarea></label>
+<label>Nombre o correo (opcional)<input id="opNom" maxlength="120"></label>
+<button class="btn" id="opBtn" type="submit">Enviar comentario</button><small>Se envía también el tipo de dispositivo, para poder arreglar errores.</small><p id="opSt" role="status"></p></form></section><h2>Cómo se entrega</h2><ul class="steps"><li><i>✏️</i>Elige una plantilla y agrega textos, fotos o video.</li><li><i>🔗</i>Crea tu enlace: gratis por 3 meses, o para siempre por $1.</li><li><i>📥</i>También puedes descargar el archivo y guardarlo.</li></ul><section id="cartas"><h2>Cartas de felicitación</h2><iframe id="cf" title="Creador de cartas" allow="autoplay; clipboard-write"></iframe></section></main>
+<script>
+(() => {
+  const formOpinion = document.getElementById('fOp');
+  const estadoOpinion = document.getElementById('opSt');
+
+  if (!formOpinion) return;
+
+  formOpinion.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const tipoEl = document.getElementById('opTipo');
+    const comentarioEl = document.getElementById('opMsg');
+    const contactoEl = document.getElementById('opNom');
+    const btnEl = document.getElementById('opBtn');
+
+    const mensaje = comentarioEl ? comentarioEl.value.trim() : '';
+    if (!mensaje) {
+      if (estadoOpinion) estadoOpinion.textContent = 'Escribe tu opinión antes de enviar.';
+      return;
+    }
+
+    if (btnEl) btnEl.disabled = true;
+    if (estadoOpinion) estadoOpinion.textContent = 'Enviando...';
+
+    try {
+      const res = await fetch('/api/opinion', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          tipo: tipoEl ? tipoEl.value : '',
+          mensaje,
+          contacto: contactoEl ? contactoEl.value.trim() : '',
+          dispositivo: navigator.userAgent
+        })
+      });
+
+      if (!res.ok) throw new Error('error');
+
+      comentarioEl.value = '';
+      if (contactoEl) contactoEl.value = '';
+      if (estadoOpinion) estadoOpinion.textContent = '¡Gracias! Tu opinión fue enviada.';
+    } catch {
+      if (estadoOpinion) estadoOpinion.textContent = 'No se pudo enviar. Intenta de nuevo.';
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  });
+})();
+</script>
 <div class="tabs"><button id="home">🏠<small>Inicio</small></button><button id="go">🎁<small>Plantillas</small></button><button id="tc">✉️<small>Cartas</small></button><button id="ayuda">💡<small>Ayuda</small></button><button id="rnd">🎲<small>Sorpresa</small></button></div>
 <div class="tick" aria-hidden="true"><span>↓ Desliza</span><ol id="pasos"><li>Elige</li><li>Textos</li><li>Fotos</li><li>Colores</li><li>Video</li><li>Descarga</li><li>Enlace</li></ol><span id="pct">0%</span></div>
 <script>
