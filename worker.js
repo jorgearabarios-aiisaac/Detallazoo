@@ -44,6 +44,15 @@ export default {
       return r.ok ? vacio(204) : vacio(502);
     }
 
+    if (req.method === 'GET' && (u.pathname === '/sitemap.xml' || u.pathname === '/robots.txt')) {
+      const asset = await env.ASSETS.fetch(req);
+      const headers = new Headers(asset.headers);
+      headers.set('content-type', u.pathname === '/sitemap.xml'
+        ? 'application/xml; charset=utf-8'
+        : 'text/plain; charset=utf-8');
+      return new Response(asset.body, { status: asset.status, headers });
+    }
+
     if (u.pathname !== '/api/regalo') return env.ASSETS.fetch(new Request(new URL('/', u), req));
 
     const kv = env.REGALOS, q = u.searchParams, id = q.get('id') || '';
