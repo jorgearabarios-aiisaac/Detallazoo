@@ -1,91 +1,97 @@
-// Servidor de enlaces y opiniones de Detallazo (Cloudflare Workers + Assets + KV REGALOS)
-const publico = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))]
-  .slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
-const vacio = status => new Response(null, { status });
+const json = (body, status = 200) => Response.json(body, {
+  status,
+  headers: { 'Cache-Control': 'no-store' }
+});
+
+const noStore = response => {
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'no-store');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+};
+
+const kvKey = async id => [...new Uint8Array(
+  await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))
+)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+
+const validId = id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+const MAX_GIFT_BYTES = 20 * 1024 * 1024;
 
 export default {
-  async fetch(req, env) {
-    const u = new URL(req.url);
-    const ip = req.headers.get('cf-connecting-ip') || 'local';
-    // Cada intento sospechoso queda anotado en Observability
-    const bloquear = (status, motivo) => {
-      console.warn(`BLOQUEADO: ${motivo} | ip ${ip} | país ${req.cf?.country || '?'} | ${req.method}`);
-      return vacio(status);
-    };
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const ip = request.headers.get('cf-connecting-ip') || 'local';
 
-    // Buzón de opiniones -> reenvía a Google Apps Script (Gmail) sin exponer la URL en el cliente
-    if (u.pathname === '/api/opinion') {
-      if (req.method !== 'POST') return bloquear(405, 'método no permitido');
-      if (env.FRENO_CREAR && !(await env.FRENO_CREAR.limit({ key: ip })).success) {
-        return bloquear(429, 'demasiadas peticiones');
+    if (url.pathname === '/carta' || url.pathname === '/carta.html') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return noStore(new Response(null, { status: 405 }));
       }
-      if (req.headers.get('origin') !== u.origin) return bloquear(403, 'envío desde otro sitio');
-      if (!env.OPINION_WEBHOOK) return vacio(500);
-
-      const raw = await req.text();
-      if (!raw || raw.length > 8000) return bloquear(400, 'opinión inválida');
-
-      let d;
-      try { d = JSON.parse(raw); } catch { return bloquear(400, 'json inválido'); }
-
-      const payload = {
-        tipo: String(d.tipo || 'Sugerencia').slice(0, 60),
-        mensaje: String(d.mensaje || '').trim().slice(0, 2000),
-        contacto: String(d.contacto || '').trim().slice(0, 120),
-        dispositivo: String(d.dispositivo || req.headers.get('user-agent') || '').slice(0, 180)
-      };
-      if (!payload.mensaje) return bloquear(400, 'mensaje vacío');
-
-      const r = await fetch(env.OPINION_WEBHOOK, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      return r.ok ? vacio(204) : vacio(502);
+      const assetUrl = new URL('/carta.html', url);
+      return noStore(await env.ASSETS.fetch(new Request(assetUrl, request)));
     }
 
-    if (req.method === 'GET' && (u.pathname === '/sitemap.xml' || u.pathname === '/robots.txt')) {
-      const asset = await env.ASSETS.fetch(req);
+    if (url.pathname === '/api/regalo') {
+      if (request.method !== 'POST' && request.method !== 'GET') {
+        return json({ error: 'Método no permitido' }, 405);
+      }
+      const limiter = request.method === 'POST' ? env.FRENO_CREAR : env.FRENO_VER;
+      if (limiter && !(await limiter.limit({ key: ip })).success) {
+        return json({ error: 'Demasiadas peticiones' }, 429);
+      }
+
+      if (request.method === 'POST') {
+        if (request.headers.get('origin') !== url.origin) {
+          return json({ error: 'Origen no permitido' }, 403);
+        }
+        const contentLength = Number(request.headers.get('content-length') || 0);
+        if (contentLength > MAX_GIFT_BYTES) return json({ error: 'Regalo demasiado grande' }, 413);
+
+        const raw = await request.text();
+        if (new TextEncoder().encode(raw).byteLength > MAX_GIFT_BYTES) {
+          return json({ error: 'Regalo demasiado grande' }, 413);
+        }
+
+        let payload;
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          return json({ error: 'JSON inválido' }, 400);
+        }
+        if (!payload || typeof payload.html !== 'string' || !payload.html.trim()) {
+          return json({ error: 'Carta inválida' }, 400);
+        }
+        if (!env.REGALOS) return json({ error: 'KV REGALOS no está configurado' }, 500);
+
+        const id = crypto.randomUUID();
+        await env.REGALOS.put(await kvKey(id), payload.html);
+        return json({ url: `/carta?id=${encodeURIComponent(id)}` }, 201);
+      }
+
+      if (request.method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        if (!validId(id)) return json({ error: 'Carta no encontrada' }, 404);
+        if (!env.REGALOS) return json({ error: 'KV REGALOS no está configurado' }, 500);
+
+        const html = await env.REGALOS.get(await kvKey(id));
+        return html === null
+          ? json({ error: 'Carta no encontrada' }, 404)
+          : json({ html });
+      }
+
+    }
+
+    if (request.method === 'GET' && (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt')) {
+      const asset = await env.ASSETS.fetch(request);
       const headers = new Headers(asset.headers);
-      headers.set('content-type', u.pathname === '/sitemap.xml'
+      headers.set('content-type', url.pathname === '/sitemap.xml'
         ? 'application/xml; charset=utf-8'
         : 'text/plain; charset=utf-8');
       return new Response(asset.body, { status: asset.status, headers });
     }
 
-    if (u.pathname !== '/api/regalo') return env.ASSETS.fetch(new Request(new URL('/', u), req));
-
-    const kv = env.REGALOS, q = u.searchParams, id = q.get('id') || '';
-    if (!kv) return vacio(500);
-    if (req.method !== 'GET' && req.method !== 'POST') return bloquear(405, 'método no permitido');
-    const freno = req.method === 'POST' ? env.FRENO_CREAR : env.FRENO_VER;
-    if (freno && !(await freno.limit({ key: ip })).success) return bloquear(429, 'demasiadas peticiones');
-    if (!/^[0-9a-f-]{32,36}$/.test(id)) return bloquear(400, 'código inválido');
-
-    if (req.method === 'POST') {
-      if (req.headers.get('origin') !== u.origin) return bloquear(403, 'envío desde otro sitio');
-      if (Number(req.headers.get('content-length')) > 4e6) return bloquear(413, 'archivo demasiado grande');
-      // El enlace usa una huella del id de subida: quien lo recibe no puede sobrescribir el regalo
-      const clave = await publico(id), total = Number(q.get('total'));
-      if (total) {
-        if (![1, 2, 3, 4, 5].includes(total)) return bloquear(400, 'total inválido');
-        await kv.put(clave, String(total));
-        return Response.json({ r: clave });
-      }
-      const n = Number(q.get('n')), parte = await req.arrayBuffer();
-      if (![0, 1, 2, 3, 4].includes(n) || parte.byteLength > 4e6) return bloquear(400, 'parte inválida');
-      await kv.put(clave + ':' + n, parte);
-      return vacio(204);
-    }
-
-    const total = Number(await kv.get(id));
-    if (!total) return vacio(404);
-    const partes = [];
-    for (let i = 0; i < total; i++) {
-      const p = await kv.get(id + ':' + i, 'arrayBuffer');
-      if (!p) return vacio(404);
-      partes.push(p);
-    }
-    return new Response(new Blob(partes), { headers: { 'content-type': 'application/json' } });
+    return env.ASSETS.fetch(request);
   }
 };
