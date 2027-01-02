@@ -29,8 +29,15 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return noStore(new Response(null, { status: 405 }));
       }
-      const assetUrl = new URL('/carta.html', url);
-      return noStore(await env.ASSETS.fetch(new Request(assetUrl, request)));
+      // Pedir la URL limpia: ASSETS redirige /carta.html -> /carta (307) y perdía el ?id=
+      const assetUrl = new URL('/carta', url);
+      const page = await env.ASSETS.fetch(new Request(assetUrl, request));
+      if (url.searchParams.has('id')) {
+        const id = url.searchParams.get('id') || '';
+        const existe = validId(id) && env.REGALOS && (await env.REGALOS.get(await kvKey(id))) !== null;
+        if (!existe) return noStore(new Response(page.body, { status: 404, headers: page.headers }));
+      }
+      return noStore(page);
     }
 
     if (url.pathname === '/api/regalo') {
