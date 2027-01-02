@@ -224,12 +224,19 @@ const cw=$('cita').textContent.split(' ');$('cita').innerHTML=cw.map(w=>`<span>$
 const lee=()=>{const k=(innerHeight*.9-$('cita').getBoundingClientRect().top)/(innerHeight*.55);[...$('cita').children].forEach((e,i)=>e.style.opacity=i/cw.length<k?1:.15)};
 addEventListener('scroll',lee,{passive:true});lee();
 // Pantallas: cada sección se ve sola y el botón «atrás» del teléfono funciona
+const SOBRE_CON_DATOS=SOBRE.replaceAll(
+  "if(!base.includes('window.GIFT')){",
+  String.raw`if(!/window\.GIFT\s*=\s*\{/.test(base)){`
+).replace(
+  "$('dlPng').onclick=async()=>{",
+  "if($('dlPng'))$('dlPng').onclick=async()=>{"
+);
 const vista=()=>{let v=location.hash.slice(1);if(!['plantillas','cartas','como','editar'].includes(v))v='inicio';if(v=='editar'&&!cur)v='plantillas';
 document.body.dataset.v=v;const edita=v=='editar';$('work').hidden=!edita;$('list').hidden=edita;
 if(!edita)$('pv').srcdoc='';else if(!$('pv').srcdoc)ver();
 [['home','inicio'],['go','plantillas'],['n1','plantillas'],['ayuda','como'],['tc','cartas'],['n4','cartas'],['n2','como']].forEach(([id,w])=>$(id).classList.toggle('on',v==w));
 scrollTo(0,0);if(!quieto)(v=='inicio'?$('car'):document.querySelector('main')).animate([{offset:0,opacity:0,scale:.95,translate:'0 26px'}],{duration:380,easing:'cubic-bezier(.2,.9,.3,1.3)'});
-if(v=='cartas'&&!$('cf').srcdoc)$('cf').srcdoc=conEmo(SOBRE);
+if(v=='cartas'&&!$('cf').srcdoc)$('cf').srcdoc=conEmo(SOBRE_CON_DATOS);
 if(v=='editar'&&!quieto)$('tel').animate([{offset:0,translate:'120px 0',rotate:'8deg',opacity:0}],{duration:700,easing:'cubic-bezier(.2,1.2,.3,1)'});
 if(v=='como'){[...$('cita').children].forEach((e,i)=>{e.style.transitionDelay=i*70+'ms';e.style.opacity=.15});setTimeout(lee,80)}prog()};
 const ir=v=>{if(location.hash=='#'+v)vista();else location.hash=v};
