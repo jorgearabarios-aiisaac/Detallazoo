@@ -183,10 +183,8 @@ $('lk').onclick=async()=>{
     if(typeof result.url!=='string'||!result.url.startsWith('/carta?id='))throw new Error('Respuesta inválida');
     mostrarEnlace(new URL(result.url,location.origin).href);
   }catch(error){
-    if(error instanceof TypeError){
-      const fallback=location.origin+'/carta#carta='+encodeURIComponent(JSON.stringify({html}));
-      mostrarEnlace(fallback,'No se pudo conectar. Este respaldo incluye la carta y puede generar un enlace largo.');
-    }else m('No se pudo crear el enlace. Inténtalo de nuevo cuando haya conexión.');
+    const fallback=location.origin+'/carta#carta='+encodeURIComponent(JSON.stringify({html}));
+    mostrarEnlace(fallback,'No se pudo guardar en el servidor. Este respaldo incluye la carta y puede generar un enlace largo.');
   }finally{$('lk').disabled=false}
 };
 
