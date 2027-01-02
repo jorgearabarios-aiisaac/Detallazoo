@@ -10,28 +10,9 @@ function mostrarCarta(html) {
   const frame = document.createElement('iframe');
   frame.id = 'carta';
   frame.title = 'Carta para ti';
-  frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+  frame.setAttribute('sandbox', '');
   frame.allow = 'autoplay';
-  const activarVista = `<script>
-    (() => {
-      const iniciar = () => {
-        const probar = document.getElementById('try');
-        if (!probar) return;
-        probar.click();
-        [...document.querySelectorAll('button')].find(
-          boton => boton.textContent.trim() === 'Seguir editando'
-        )?.remove();
-      };
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', iniciar, { once: true });
-      } else {
-        iniciar();
-      }
-    })();
-  <\/script>`;
-  frame.srcdoc = /<\/body\s*>/i.test(html)
-    ? html.replace(/<\/body\s*>/i, `${activarVista}</body>`)
-    : `${html}${activarVista}`;
+  frame.srcdoc = html;
   viewer.replaceChildren(frame);
 }
 
