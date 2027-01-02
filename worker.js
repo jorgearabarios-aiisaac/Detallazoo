@@ -102,6 +102,43 @@ export default {
 
     }
 
+    if (url.pathname === '/api/opinion') {
+      if (request.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
+      if (request.headers.get('origin') !== url.origin) return json({ error: 'Origen no permitido' }, 403);
+      const limiter = env.FRENO_CREAR;
+      const ip = request.headers.get('cf-connecting-ip') || 'local';
+      if (limiter && !(await limiter.limit({ key: ip })).success) {
+        return json({ error: 'Demasiadas peticiones' }, 429);
+      }
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 10 * 1024) return json({ error: 'Mensaje demasiado grande' }, 413);
+      let datos;
+      try { datos = JSON.parse(raw); } catch { return json({ error: 'JSON inválido' }, 400); }
+      if (!datos || typeof datos !== 'object') return json({ error: 'Datos inválidos' }, 400);
+      // Solo se reenvían los campos del formulario de opiniones, con longitud limitada
+      const campo = v => (typeof v === 'string' ? v.slice(0, 2000) : '');
+      const mensaje = campo(datos.message).trim();
+      if (!mensaje) return json({ error: 'Escribe un mensaje' }, 400);
+      if (!env.WEB3FORMS_KEY) return json({ error: 'Servicio no disponible' }, 500);
+      try {
+        const r = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_key: env.WEB3FORMS_KEY,
+            subject: 'Nueva sugerencia - Detallazoo',
+            from_name: campo(datos.from_name) || 'Anónimo',
+            message: mensaje
+          })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || data.success === false) return json({ error: 'No se pudo enviar' }, 502);
+        return json({ ok: true });
+      } catch {
+        return json({ error: 'No se pudo enviar' }, 502);
+      }
+    }
+
     if (request.method === 'GET' && (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt')) {
       const asset = await env.ASSETS.fetch(request);
       const headers = new Headers(asset.headers);
