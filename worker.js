@@ -24,12 +24,12 @@ const noStore = response => {
   });
 };
 
-const kvKey = async id => [...new Uint8Array(
-  await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))
-)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-
+const enc = new TextEncoder();
 const bytesToHex = bytes => [...new Uint8Array(bytes)]
   .map(byte => byte.toString(16).padStart(2, '0')).join('');
+const kvKey = async id => bytesToHex(
+  await crypto.subtle.digest('SHA-256', enc.encode(id))
+);
 const hexToBytes = hex => Uint8Array.from(
   hex.match(/.{2}/g) || [],
   byte => Number.parseInt(byte, 16)
@@ -92,8 +92,7 @@ const DUMMY_SALT = new Uint8Array(16);
 const DUMMY_PASSWORD_HASH = '0'.repeat(64);
 
 const validId = id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-// Límite real de un valor en Workers KV (25 MiB)
-const MAX_GIFT_BYTES = 25 * 1024 * 1024;
+const MAX_GIFT_BYTES = 25 * 1024 * 1024; // Límite real de un valor en Workers KV
 
 export default {
   async fetch(request, env) {
@@ -297,7 +296,6 @@ export default {
           ? json({ error: 'Carta no encontrada' }, 404)
           : json({ html });
       }
-
     }
 
     if (request.method === 'GET' && (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt')) {
