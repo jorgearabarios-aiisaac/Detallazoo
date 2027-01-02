@@ -100,7 +100,7 @@ body:not([data-v=cartas]) #cartas{display:none}#cartas{text-align:center}#cf{wid
 .aire i{position:fixed;bottom:-40px;z-index:3;font-style:normal;opacity:.55;pointer-events:none;animation:sube linear infinite}@keyframes sube{to{translate:0 -115vh;rotate:50deg}}body:not([data-v=inicio]) .aire{display:none}
 .tabs button.on{animation:salta .5s}@keyframes salta{40%{translate:0 -10px;scale:1.12}}
 </style></head><body>
-<nav class="nav"><b class="logo">Detallazo</b><div class="links"><button id="n1">Plantillas</button><button id="n4">Cartas</button><button id="n2">Cómo funciona</button><button id="n3">Sorpresa</button></div><button type="button" id="abrirModalPago">Apoyar</button><button id="ord">Crear regalo ↗</button></nav>
+<nav class="nav"><b class="logo">Detallazo</b><div class="links"><button id="n1">Plantillas</button><button id="n4">Cartas</button><button id="n2">Cómo funciona</button><button id="n3">Sorpresa</button></div><button type="button" id="abrirCuenta">Mi cuenta</button><button type="button" id="abrirModalPago">Apoyar</button><button id="ord">Crear regalo ↗</button></nav>
 <div id="pop" hidden><header class="hero"><button id="cerrar" aria-label="Cerrar">×</button><div><i class="cua"></i><h1 id="h1">¡Mándale<span>alegría!</span></h1><p id="lead">Elige una plantilla, hazla tuya y envíala con un enlace, esté donde esté.</p><button class="btn alt" id="cta">Ir al inicio</button><button class="btn alt" id="sor">Sorpréndeme</button><i class="cua"></i></div>
 <div class="stage" id="stage"><div class="masc" aria-hidden="true"><i></i><b>🧸</b><em>💌</em></div><button class="btn" id="si">¡Sí, quiero!</button></div></header></div>
 <section id="car"><b id="palabra" aria-hidden="true"></b><div><button class="lanz" id="va">🚀 Recién lanzado · opina aquí</button><br><span id="num"></span><h2 id="tit"></h2><h3 id="lema"></h3><p id="desc"></p><button class="btn" id="usar">Usar plantilla</button></div>
@@ -220,4 +220,79 @@ box-shadow:inset 0 1px 14px #fff,0 18px 40px #3a1a5a2e}
   </div>
   <form method="dialog"><button class="pago-cerrar">Gracias, ¡a seguir!</button></form>
 </dialog>
-<script src="/editor.js" defer></script></body></html>
+<dialog id="dlgCuenta" aria-labelledby="dlgCuentaTitulo" style="max-width:380px;width:calc(100% - 32px);border-radius:14px;padding:22px;border:0">
+<h2 id="dlgCuentaTitulo" style="margin:0 0 12px;font-size:20px">Mi cuenta</h2>
+<div id="cuentaSesion" hidden>
+<p id="cuentaHola" style="margin:0 0 12px"></p>
+<h3 style="font-size:15px;margin:14px 0 6px">Mis cartas</h3>
+<ul id="listaCartas" style="padding-left:18px;margin:0 0 12px;font-size:14px"></ul>
+<button type="button" id="cuentaSalir">Cerrar sesión</button>
+</div>
+<form id="cuentaForm" hidden style="display:grid;gap:10px">
+<div style="display:flex;gap:8px"><button type="button" id="tabEntrar">Entrar</button><button type="button" id="tabRegistro">Crear cuenta</button></div>
+<label>Usuario<input id="cUsuario" name="usuario" autocomplete="username" maxlength="20" required pattern="[A-Za-z0-9_\-]{3,20}"></label>
+<label>Contraseña<input id="cClave" name="clave" type="password" autocomplete="current-password" maxlength="72" required></label>
+<p id="cAyuda" style="font-size:12px;margin:0;opacity:.75">Mínimo 8 caracteres, con al menos una mayúscula y una minúscula.</p>
+<p id="cError" role="alert" style="color:#b00020;margin:0;font-size:14px" hidden></p>
+<button type="submit" id="cEnviar">Entrar</button>
+</form>
+</dialog>
+<script src="/editor.js" defer></script>
+<script>
+(function(){
+  var modo='entrar', dlg=document.getElementById('dlgCuenta');
+  var $=function(i){return document.getElementById(i)};
+  function error(t){ $('cError').textContent=t||''; $('cError').hidden=!t; }
+  function api(ruta,datos,metodo){
+    return fetch(ruta,{method:metodo||'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:datos?JSON.stringify(datos):undefined})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(j){return {ok:r.ok,status:r.status,datos:j}})});
+  }
+  function pintarCartas(lista){
+    var ul=$('listaCartas'); ul.innerHTML='';
+    if(!lista.length){ var li=document.createElement('li'); li.textContent='Aún no tienes cartas guardadas.'; ul.appendChild(li); return; }
+    lista.forEach(function(c){
+      var li=document.createElement('li');
+      var a=document.createElement('a'); a.href='/carta?id='+encodeURIComponent(c.id); a.textContent='Carta '+new Date(c.creada).toLocaleDateString('es');
+      var b=document.createElement('button'); b.type='button'; b.textContent='Eliminar'; b.style.marginLeft='8px';
+      b.onclick=function(){ if(!confirm('¿Eliminar esta carta?'))return; api('/api/mis-cartas?id='+encodeURIComponent(c.id),null,'DELETE').then(cargarCartas); };
+      li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  function cargarCartas(){
+    api('/api/mis-cartas',null,'GET').then(function(r){ if(r.ok) pintarCartas(r.datos.cartas||[]); });
+  }
+  function mostrar(){
+    error('');
+    api('/api/cuenta/yo',null,'GET').then(function(r){
+      var conectado=r.ok;
+      $('cuentaSesion').hidden=!conectado; $('cuentaForm').hidden=conectado;
+      if(conectado){ $('cuentaHola').textContent='Hola, '+r.datos.usuario+'.'; cargarCartas(); }
+      else { cambiar('entrar'); }
+    });
+  }
+  function cambiar(m){
+    modo=m;
+    $('tabEntrar').setAttribute('aria-pressed',m==='entrar');
+    $('tabRegistro').setAttribute('aria-pressed',m==='registro');
+    $('cEnviar').textContent=m==='entrar'?'Entrar':'Crear cuenta';
+    $('cClave').autocomplete=m==='entrar'?'current-password':'new-password';
+    $('cAyuda').hidden=m==='entrar';
+    error('');
+  }
+  $('abrirCuenta').onclick=function(){ mostrar(); dlg.showModal(); };
+  $('tabEntrar').onclick=function(){cambiar('entrar')};
+  $('tabRegistro').onclick=function(){cambiar('registro')};
+  $('cuentaForm').onsubmit=function(e){
+    e.preventDefault();
+    var datos={usuario:$('cUsuario').value.trim(),clave:$('cClave').value};
+    var ruta=modo==='entrar'?'/api/cuenta/entrar':'/api/cuenta/registro';
+    api(ruta,datos).then(function(r){
+      if(!r.ok){ error(r.datos.error||'No se pudo completar.'); return; }
+      $('cClave').value=''; mostrar();
+    }).catch(function(){ error('Sin conexión. Inténtalo de nuevo.'); });
+  };
+  $('cuentaSalir').onclick=function(){ api('/api/cuenta/salir').then(function(){ mostrar(); }); };
+  cambiar('entrar');
+})();
+</script>
+</body></html>
