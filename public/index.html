@@ -100,7 +100,7 @@ body:not([data-v=cartas]) #cartas{display:none}#cartas{text-align:center}#cf{wid
 .aire i{position:fixed;bottom:-40px;z-index:3;font-style:normal;opacity:.55;pointer-events:none;animation:sube linear infinite}@keyframes sube{to{translate:0 -115vh;rotate:50deg}}body:not([data-v=inicio]) .aire{display:none}
 .tabs button.on{animation:salta .5s}@keyframes salta{40%{translate:0 -10px;scale:1.12}}
 </style></head><body>
-<nav class="nav"><b class="logo">Detallazo</b><div class="links"><button id="n1">Plantillas</button><button id="n4">Cartas</button><button id="n2">Cómo funciona</button><button id="n3">Sorpresa</button></div><button type="button" id="abrirModalPago">Apoyar</button><button id="ord">Crear regalo ↗</button></nav>
+<nav class="nav"><b class="logo">Detallazo</b><div class="links"><button id="n1">Plantillas</button><button id="n4">Cartas</button><button id="n2">Cómo funciona</button><button id="n3">Sorpresa</button></div><button type="button" id="abrirCuenta">Mi cuenta</button><button type="button" id="abrirModalPago">Apoyar</button><button id="ord">Crear regalo ↗</button></nav>
 <div id="pop" hidden><header class="hero"><button id="cerrar" aria-label="Cerrar">×</button><div><i class="cua"></i><h1 id="h1">¡Mándale<span>alegría!</span></h1><p id="lead">Elige una plantilla, hazla tuya y envíala con un enlace, esté donde esté.</p><button class="btn alt" id="cta">Ir al inicio</button><button class="btn alt" id="sor">Sorpréndeme</button><i class="cua"></i></div>
 <div class="stage" id="stage"><div class="masc" aria-hidden="true"><i></i><b>🧸</b><em>💌</em></div><button class="btn" id="si">¡Sí, quiero!</button></div></header></div>
 <section id="car"><b id="palabra" aria-hidden="true"></b><div><button class="lanz" id="va">🚀 Recién lanzado · opina aquí</button><br><span id="num"></span><h2 id="tit"></h2><h3 id="lema"></h3><p id="desc"></p><button class="btn" id="usar">Usar plantilla</button></div>
@@ -220,4 +220,143 @@ box-shadow:inset 0 1px 14px #fff,0 18px 40px #3a1a5a2e}
   </div>
   <form method="dialog"><button class="pago-cerrar">Gracias, ¡a seguir!</button></form>
 </dialog>
-<script src="/editor.js" defer></script></body></html>
+<style>
+#dlgCuenta{box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:88vh;overflow:auto;border:1px solid #ffffffd9;border-radius:24px;padding:24px;background:#fff8f1;color:#281b2d;box-shadow:0 24px 70px #190b2b55}
+#dlgCuenta::backdrop{background:#21142bcc;backdrop-filter:blur(4px)}
+#dlgCuenta label{display:block;margin:12px 0;font-weight:600}
+#dlgCuenta input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #7a123555;border-radius:10px;background:#fff;color:#281b2d;font:inherit}
+#dlgCuenta button{min-height:42px;border:1px solid #7a123533;border-radius:12px;padding:9px 14px;background:#fff;color:#5a1735;font:inherit;font-weight:600;cursor:pointer}
+#dlgCuenta [role=tablist]{display:flex;gap:8px;margin:12px 0}
+#dlgCuenta [aria-selected=true],#dlgCuenta #enviarCuenta{background:#7a1235;color:#fff}
+#dlgCuenta #misCartas{padding-left:22px}
+#dlgCuenta #misCartas li{margin:10px 0}
+#dlgCuenta #misCartas a{margin-right:8px;color:#174ea6}
+#dlgCuenta #errorCuenta{min-height:1.5em;color:#a21c25}
+</style>
+<dialog id="dlgCuenta" aria-labelledby="tituloCuenta">
+  <h2 id="tituloCuenta">Mi cuenta</h2>
+  <div role="tablist" aria-label="Cuenta">
+    <button type="button" role="tab" data-cuenta-tab="entrar" aria-selected="true">Entrar</button>
+    <button type="button" role="tab" data-cuenta-tab="registro" aria-selected="false">Crear cuenta</button>
+  </div>
+  <form id="formCuenta">
+    <label for="cuentaUsuario">Usuario</label>
+    <input id="cuentaUsuario" name="usuario" autocomplete="username" minlength="3" maxlength="20" required>
+    <label for="cuentaPassword">Contraseña</label>
+    <input id="cuentaPassword" name="contrasena" type="password" autocomplete="current-password" minlength="8" maxlength="72" required>
+    <p id="errorCuenta" role="alert" aria-live="polite"></p>
+    <button id="enviarCuenta" type="submit">Entrar</button>
+  </form>
+  <section id="seccionCartas" hidden>
+    <h3>Mis cartas</h3>
+    <ul id="misCartas"></ul>
+    <button id="cerrarSesion" type="button">Cerrar sesión</button>
+  </section>
+  <form method="dialog"><button type="submit">Cerrar</button></form>
+</dialog>
+<script src="/editor.js" defer></script>
+<script>
+(() => {
+  const dialog = document.getElementById('dlgCuenta');
+  const form = document.getElementById('formCuenta');
+  const cards = document.getElementById('misCartas');
+  const error = document.getElementById('errorCuenta');
+  const section = document.getElementById('seccionCartas');
+  const tabs = [...dialog.querySelectorAll('[data-cuenta-tab]')];
+  let action = 'entrar';
+
+  function showForm(nextAction) {
+    action = nextAction;
+    form.hidden = false;
+    section.hidden = true;
+    error.textContent = '';
+    document.getElementById('enviarCuenta').textContent =
+      action === 'registro' ? 'Crear cuenta' : 'Entrar';
+    document.getElementById('cuentaPassword').autocomplete =
+      action === 'registro' ? 'new-password' : 'current-password';
+    tabs.forEach(tab => tab.setAttribute(
+      'aria-selected',
+      String(tab.dataset.cuentaTab === action)
+    ));
+  }
+
+  async function loadCards() {
+    const response = await fetch('/api/mis-cartas', { cache: 'no-store' });
+    if (!response.ok) throw new Error('No se pudieron cargar tus cartas.');
+    const data = await response.json();
+    cards.replaceChildren();
+    for (const id of data.cartas) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `/carta?id=${encodeURIComponent(id)}`;
+      link.textContent = `Carta ${id}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Eliminar';
+      remove.addEventListener('click', async () => {
+        error.textContent = '';
+        const result = await fetch(`/api/mis-cartas?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE'
+        });
+        if (!result.ok) {
+          error.textContent = 'No se pudo eliminar la carta.';
+          return;
+        }
+        await loadCards();
+      });
+      item.append(link, remove);
+      cards.append(item);
+    }
+    if (!data.cartas.length) {
+      const item = document.createElement('li');
+      item.textContent = 'Todavía no tienes cartas.';
+      cards.append(item);
+    }
+    form.hidden = true;
+    section.hidden = false;
+  }
+
+  tabs.forEach(tab => tab.addEventListener('click', () => showForm(tab.dataset.cuentaTab)));
+  document.getElementById('abrirCuenta').addEventListener('click', async () => {
+    error.textContent = '';
+    showForm('entrar');
+    dialog.showModal();
+    try {
+      const response = await fetch('/api/cuenta/yo', { cache: 'no-store' });
+      if (response.ok) await loadCards();
+    } catch {
+      error.textContent = 'No se pudo comprobar la sesión.';
+    }
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    error.textContent = '';
+    const usuario = document.getElementById('cuentaUsuario').value;
+    const contrasena = document.getElementById('cuentaPassword').value;
+    try {
+      const response = await fetch(`/api/cuenta/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, contrasena })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo acceder a la cuenta.');
+      document.getElementById('cuentaPassword').value = '';
+      await loadCards();
+    } catch (problem) {
+      error.textContent = problem.message || 'No se pudo acceder a la cuenta.';
+    }
+  });
+  document.getElementById('cerrarSesion').addEventListener('click', async () => {
+    error.textContent = '';
+    try {
+      const response = await fetch('/api/cuenta/salir', { method: 'POST' });
+      if (!response.ok) throw new Error('No se pudo cerrar la sesión.');
+      cards.replaceChildren();
+      showForm('entrar');
+    } catch (problem) {
+      error.textContent = problem.message || 'No se pudo cerrar la sesión.';
+    }
+  });
+})();
+</script></body></html>
