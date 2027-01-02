@@ -248,7 +248,7 @@ const contacto=f.elements.contacto.value.trim(),mensaje=f.elements.mensaje.value
 if(honeypot){if(btn)btn.disabled=false;return}
 if(!mensaje){g.textContent='Escribe un comentario antes de enviar.';if(btn)btn.disabled=false;return}
 f.elements.dispositivo.value=navigator.userAgent;
-try{const r=await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_key:'c4241e56-efd5-4c6b-a454-5f75ea98534c',subject:'Nueva sugerencia - Detallazoo',from_name:contacto||'Anónimo',message:`${mensaje}\n\nTipo: ${f.elements.tipo.value}\nContacto: ${contacto||'No proporcionado'}\nDispositivo: ${f.elements.dispositivo.value}`})});const data=await r.json().catch(()=>({}));if(!r.ok||data.success===false)throw new Error(data.message||'No se pudo enviar la sugerencia');f.reset();g.textContent='¡Gracias! Recibimos tu comentario.'}catch(x){g.textContent='Error al enviar. Intenta de nuevo en un momento.'}finally{if(btn)btn.disabled=false}};
+try{const r=await fetch('/api/sugerencias',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contacto,mensaje,tipo:f.elements.tipo.value,dispositivo:f.elements.dispositivo.value,botcheck:honeypot})});const data=await r.json();if(!r.ok||data.success!==true)throw new Error(data.error||'No se pudo enviar la sugerencia');f.reset();g.textContent='¡Gracias! Recibimos tu comentario.'}catch(x){g.textContent=x.message||'Error al enviar. Intenta de nuevo en un momento.'}finally{if(btn)btn.disabled=false}};
 const marco=$('tel').parentNode,mide=()=>marco.style.setProperty('--z',Math.min(1,(innerHeight-150)/780,innerWidth*(innerWidth<700?.44:.38)/390));
 addEventListener('resize',mide);mide();
 

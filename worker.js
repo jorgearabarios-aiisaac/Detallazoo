@@ -9,6 +9,11 @@ const json = (body, status = 200) => Response.json(body, {
   headers: { 'Cache-Control': 'no-store', ...CORS }
 });
 
+const privateJson = (body, status = 200, extraHeaders = {}) => Response.json(body, {
+  status,
+  headers: { 'Cache-Control': 'no-store', ...extraHeaders }
+});
+
 const noStore = response => {
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'no-store');
@@ -45,6 +50,73 @@ export default {
         if (!existe) return noStore(new Response(page.body, { status: 404, headers: page.headers }));
       }
       return noStore(page);
+    }
+
+    if (url.pathname === '/api/sugerencias') {
+      if (request.method !== 'POST') {
+        return privateJson({ error: 'Método no permitido' }, 405, { Allow: 'POST' });
+      }
+      if (request.headers.get('origin') !== url.origin) {
+        return privateJson({ error: 'Origen no permitido' }, 403);
+      }
+      if (env.FRENO_CREAR && !(await env.FRENO_CREAR.limit({ key: ip })).success) {
+        return privateJson({ error: 'Demasiadas peticiones' }, 429);
+      }
+      if (!env.WEB3FORMS_ACCESS_KEY) {
+        return privateJson({ error: 'Servicio de sugerencias no configurado' }, 503);
+      }
+
+      const contentLength = Number(request.headers.get('content-length') || 0);
+      if (contentLength > 8192) {
+        return privateJson({ error: 'Solicitud demasiado grande' }, 413);
+      }
+      let payload;
+      try {
+        const raw = await request.text();
+        if (new TextEncoder().encode(raw).byteLength > 8192) {
+          return privateJson({ error: 'Solicitud demasiado grande' }, 413);
+        }
+        payload = JSON.parse(raw);
+      } catch {
+        return privateJson({ error: 'Solicitud inválida' }, 400);
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return privateJson({ error: 'Solicitud inválida' }, 400);
+      }
+
+      const contacto = typeof payload.contacto === 'string' ? payload.contacto.trim() : '';
+      const mensaje = typeof payload.mensaje === 'string' ? payload.mensaje.trim() : '';
+      const tipo = payload.tipo;
+      const dispositivo = typeof payload.dispositivo === 'string' ? payload.dispositivo : '';
+      const botcheck = typeof payload.botcheck === 'string' ? payload.botcheck.trim() : '';
+      const tiposPermitidos = ['Sugerencia', 'Error que arreglar', 'Algo que me gustó'];
+      if (botcheck || !mensaje || mensaje.length > 2000 ||
+        contacto.length > 120 || dispositivo.length > 500 ||
+        !tiposPermitidos.includes(tipo)) {
+        return privateJson({ error: 'Datos inválidos' }, 400);
+      }
+
+      let upstream;
+      let result;
+      try {
+        upstream = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_key: env.WEB3FORMS_ACCESS_KEY,
+            subject: 'Nueva sugerencia - Detallazoo',
+            from_name: contacto || 'Anónimo',
+            message: `${mensaje}\n\nTipo: ${tipo}\nContacto: ${contacto || 'No proporcionado'}\nDispositivo: ${dispositivo}`
+          })
+        });
+        result = await upstream.json();
+      } catch {
+        return privateJson({ error: 'No se pudo enviar la sugerencia' }, 502);
+      }
+      if (!upstream.ok || result?.success !== true) {
+        return privateJson({ error: 'No se pudo enviar la sugerencia' }, 502);
+      }
+      return privateJson({ success: true });
     }
 
     if (url.pathname === '/api/regalo') {
