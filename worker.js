@@ -1,6 +1,12 @@
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type'
+};
+
 const json = (body, status = 200) => Response.json(body, {
   status,
-  headers: { 'Cache-Control': 'no-store' }
+  headers: { 'Cache-Control': 'no-store', ...CORS }
 });
 
 const noStore = response => {
@@ -18,7 +24,8 @@ const kvKey = async id => [...new Uint8Array(
 )].map(byte => byte.toString(16).padStart(2, '0')).join('');
 
 const validId = id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-const MAX_GIFT_BYTES = 20 * 1024 * 1024;
+// Límite real de un valor en Workers KV (25 MiB)
+const MAX_GIFT_BYTES = 25 * 1024 * 1024;
 
 export default {
   async fetch(request, env) {
@@ -41,6 +48,9 @@ export default {
     }
 
     if (url.pathname === '/api/regalo') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: { ...CORS, 'Cache-Control': 'no-store' } });
+      }
       if (request.method !== 'POST' && request.method !== 'GET') {
         return json({ error: 'Método no permitido' }, 405);
       }
@@ -50,7 +60,9 @@ export default {
       }
 
       if (request.method === 'POST') {
-        if (request.headers.get('origin') !== url.origin) {
+        // Acepta el sitio y también origen "null" (vista previa sandbox o archivo local)
+        const origen = request.headers.get('origin');
+        if (origen !== url.origin && origen !== 'null') {
           return json({ error: 'Origen no permitido' }, 403);
         }
         const contentLength = Number(request.headers.get('content-length') || 0);
@@ -74,7 +86,7 @@ export default {
 
         const id = crypto.randomUUID();
         await env.REGALOS.put(await kvKey(id), payload.html);
-        return json({ url: `/carta?id=${encodeURIComponent(id)}` }, 201);
+        return json({ url: `${url.origin}/carta?id=${encodeURIComponent(id)}` }, 201);
       }
 
       if (request.method === 'GET') {
