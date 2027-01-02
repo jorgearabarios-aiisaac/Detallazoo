@@ -12,7 +12,26 @@ function mostrarCarta(html) {
   frame.title = 'Carta para ti';
   frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
   frame.allow = 'autoplay';
-  frame.srcdoc = html;
+  const activarVista = `<script>
+    (() => {
+      const iniciar = () => {
+        const probar = document.getElementById('try');
+        if (!probar) return;
+        probar.click();
+        [...document.querySelectorAll('button')].find(
+          boton => boton.textContent.trim() === 'Seguir editando'
+        )?.remove();
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciar, { once: true });
+      } else {
+        iniciar();
+      }
+    })();
+  <\/script>`;
+  frame.srcdoc = /<\/body\s*>/i.test(html)
+    ? html.replace(/<\/body\s*>/i, `${activarVista}</body>`)
+    : `${html}${activarVista}`;
   viewer.replaceChildren(frame);
 }
 
