@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://detallazoo.detalles-para-ti.workers.dev/sitemap.xml
+Sitemap: https://detallazooo.detalles-para-ti.workers.dev/sitemap.xml

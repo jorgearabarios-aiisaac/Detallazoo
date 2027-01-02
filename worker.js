@@ -99,6 +99,15 @@ export default {
     const url = new URL(request.url);
     const ip = request.headers.get('cf-connecting-ip') || 'local';
 
+    if (url.pathname === '/googledb1c4158e35268fc.html') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return new Response(request.method === 'HEAD' ? null : 'google-site-verification: googledb1c4158e35268fc.html', {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    }
+
     if (url.pathname === '/carta' || url.pathname === '/carta.html') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return noStore(new Response(null, { status: 405 }));
